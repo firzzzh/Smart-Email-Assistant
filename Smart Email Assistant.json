@@ -1,0 +1,516 @@
+{
+  "name": "Smart Email Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "-from:me -category:promotions -category:social is:unread"
+        },
+        "options": {}
+      },
+      "id": "8f546d33-b498-4fe2-a51a-e2616e828ee6",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        16
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1ykyx8iij7g9O3G7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-1",
+              "leftValue": "={{ JSON.stringify($json.from || '') }}",
+              "rightValue": "noreply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "cond-2",
+              "leftValue": "={{ JSON.stringify($json.from || '') }}",
+              "rightValue": "no-reply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "cond-3",
+              "leftValue": "={{ $json.subject || '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "574983ef-c4f9-4843-8c4c-06119d7cd11a",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following incoming email and return structured JSON:\n\nFrom: {{ $json.from?.text || JSON.stringify($json.from) }}\nSubject: {{ $json.subject }}\nDate: {{ $json.date }}\nBody:\n{{ $json.textPlain || $json.snippet }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an intelligent Smart Email Assistant. Classify the email into exactly one category: 'Urgent' (deadlines today/tomorrow, critical server/system alerts, immediate requests), 'Academic_Work' (college/BCA coursework, projects, workshops, schedules, professional tasks), or 'General' (casual messages, newsletters, general updates). Provide a concise 2-sentence summary, extract any concrete action_item (or 'None' if none), and write a polite, context-aware draft_reply."
+        }
+      },
+      "id": "8ec4cbdf-0a26-45c9-a97e-fd9df92f8f47",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        16,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "bbf267a3-257a-405f-adf8-96c0605a2a59",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        224
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "hkZgAhkGYAIkbVAx",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"category\": \"Urgent\",\n  \"summary\": \"Two-sentence summary of the email.\",\n  \"action_item\": \"Specific action item or deadline extracted from the email.\",\n  \"draft_reply\": \"Polite and concise reply email text.\"\n}"
+      },
+      "id": "2ec78edf-a378-4771-a762-cd632a5a1c25",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.output?.category || $json.output?.properties?.category?.type || '').toString().trim() }}",
+                    "rightValue": "Urgent",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Urgent"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.output?.category || $json.output?.properties?.category?.type || '').toString().trim() }}",
+                    "rightValue": "Academic_Work",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Academic_Work"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.output?.category || $json.output?.properties?.category?.type || '').toString().trim() }}",
+                    "rightValue": "General",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "General"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f79825df-f7da-472a-879b-30435ceb2422",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        368,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "5237694155",
+        "text": "=🚨 *Urgent Email Received*\n*From:* {{ $('Gmail Trigger').item.json.from?.text || '' }}\n*Subject:* {{ $('Gmail Trigger').item.json.subject }}\n*Summary:* {{ $('AI Agent').item.json.output?.summary || $('AI Agent').item.json.output?.properties?.summary?.type }}\n*Action:* {{ $('AI Agent').item.json.output?.action_item || $('AI Agent').item.json.output?.properties?.action_item?.type }}\n✅ AI Reply Draft saved in Gmail.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "3a594c7e-ac2f-4074-8b7c-e9622d26a581",
+      "name": "Send a text message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        -224
+      ],
+      "webhookId": "a9af784a-409b-48b2-887f-aa16966dbd6c",
+      "credentials": {
+        "telegramApi": {
+          "id": "4xdbquEDGhsuWkhS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.subject }}",
+        "message": "={{ $('AI Agent').item.json.output?.draft_reply || $('AI Agent').item.json.output?.properties?.draft_reply?.type }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger').item.json.from?.value?.[0]?.address || '' }}"
+        }
+      },
+      "id": "fad776df-c5f2-46bd-9c08-5f39527f00db",
+      "name": "Create a draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        -64
+      ],
+      "webhookId": "b6b45249-f9f1-48a9-b7c3-d6ebd1aa829f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1ykyx8iij7g9O3G7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Re: {{ $('Gmail Trigger').item.json.subject }}",
+        "message": "={{ $('AI Agent').item.json.output?.draft_reply || $('AI Agent').item.json.output?.properties?.draft_reply?.type }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger').item.json.from?.value?.[0]?.address || '' }}"
+        }
+      },
+      "id": "7d515d85-f8b6-4626-9216-721773baac29",
+      "name": "Create a draft1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        656,
+        96
+      ],
+      "webhookId": "ba2fa091-9c35-47f2-b693-4ddd61f999f2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "1ykyx8iij7g9O3G7",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1csp7VCTpuDi37pdu9QmmHSNRymv5RfiwBiGruufeEZc/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1csp7VCTpuDi37pdu9QmmHSNRymv5RfiwBiGruufeEZc/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $('Gmail Trigger').item.json.date }}",
+            "Sender": "={{ $('Gmail Trigger').item.json.from?.text || $('Gmail Trigger').item.json.headers?.from || '' }}",
+            "Subject": "={{ $('Gmail Trigger').item.json.subject }}",
+            "Category": "={{ (typeof $json.output === 'string' ? JSON.parse($json.output) : $json.output).category }}",
+            "Summary": "={{ (typeof $json.output === 'string' ? JSON.parse($json.output) : $json.output).summary }}",
+            "Action Item": "={{ (typeof $json.output === 'string' ? JSON.parse($json.output) : $json.output).action_item }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sender",
+              "displayName": "Sender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Action Item",
+              "displayName": "Action Item",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e08076eb-e8df-4a63-bab3-da3abf72e7ec",
+      "name": "Append row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        256
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "pjWpTNbk3eGhMewm",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create a draft1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "ac092b6e-cc37-47fb-8483-ff771968349b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4468c7cdd3b192a26c557bb7eaef6e8cee516c755ba32547a26afb25e0e294eb"
+  },
+  "nodeGroups": [],
+  "id": "Uil8L2LwmjsdGAFg",
+  "tags": []
+}
